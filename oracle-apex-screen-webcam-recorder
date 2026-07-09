@@ -1,0 +1,208 @@
+/*==============================================================
+ Project  : Oracle APEX Screen & Webcam Recorder
+ Author   : Jefith J Shalin
+ Purpose  : Complete Database Objects
+==============================================================*/
+
+
+/*==============================================================
+ SEQUENCES
+==============================================================*/
+
+CREATE SEQUENCE REC_SESSION_SEQ
+START WITH 1
+INCREMENT BY 1
+NOCACHE;
+
+CREATE SEQUENCE REC_FILE_SEQ
+START WITH 1
+INCREMENT BY 1
+NOCACHE;
+
+
+/*==============================================================
+ RECORDING SESSION TABLE
+==============================================================*/
+
+CREATE TABLE REC_RECORDING_SESSION
+(
+    SESSION_ID         NUMBER PRIMARY KEY,
+    USER_NAME          VARCHAR2(100),
+    RECORDING_TYPE     VARCHAR2(30),
+    START_TIME         DATE,
+    END_TIME           DATE,
+    DURATION_SECONDS   NUMBER,
+    STATUS             VARCHAR2(30),
+    CREATED_ON         DATE DEFAULT SYSDATE
+);
+
+
+/*==============================================================
+ RECORDED FILES
+==============================================================*/
+
+CREATE TABLE REC_RECORDED_FILES
+(
+    FILE_ID            NUMBER PRIMARY KEY,
+    SESSION_ID         NUMBER,
+    FILE_NAME          VARCHAR2(300),
+    FILE_SIZE          NUMBER,
+    FILE_FORMAT        VARCHAR2(20),
+    DOWNLOAD_COUNT     NUMBER DEFAULT 0,
+    CREATED_ON         DATE DEFAULT SYSDATE
+);
+
+
+/*==============================================================
+ USER SETTINGS
+==============================================================*/
+
+CREATE TABLE REC_USER_SETTINGS
+(
+    USER_NAME          VARCHAR2(100) PRIMARY KEY,
+    RECORD_SCREEN      VARCHAR2(1),
+    RECORD_WEBCAM      VARCHAR2(1),
+    RECORD_MICROPHONE  VARCHAR2(1),
+    VIDEO_QUALITY      VARCHAR2(20),
+    AUTO_DOWNLOAD      VARCHAR2(1),
+    CREATED_ON         DATE DEFAULT SYSDATE
+);
+
+
+/*==============================================================
+ SAMPLE SETTINGS
+==============================================================*/
+
+INSERT INTO REC_USER_SETTINGS
+VALUES
+(
+    'ADMIN',
+    'Y',
+    'Y',
+    'Y',
+    '1080P',
+    'Y',
+    SYSDATE
+);
+
+COMMIT;
+
+
+/*==============================================================
+ PACKAGE SPECIFICATION
+==============================================================*/
+
+CREATE OR REPLACE PACKAGE RECORDER_PKG AS
+
+    PROCEDURE START_RECORDING
+    (
+        P_USER_NAME        VARCHAR2,
+        P_RECORDING_TYPE   VARCHAR2
+    );
+
+    PROCEDURE STOP_RECORDING
+    (
+        P_SESSION_ID NUMBER
+    );
+
+END RECORDER_PKG;
+/
+
+/*==============================================================
+ PACKAGE BODY
+==============================================================*/
+
+CREATE OR REPLACE PACKAGE BODY RECORDER_PKG AS
+
+
+PROCEDURE START_RECORDING
+(
+    P_USER_NAME        VARCHAR2,
+    P_RECORDING_TYPE   VARCHAR2
+)
+IS
+BEGIN
+
+    INSERT INTO REC_RECORDING_SESSION
+    (
+        SESSION_ID,
+        USER_NAME,
+        RECORDING_TYPE,
+        START_TIME,
+        STATUS
+    )
+    VALUES
+    (
+        REC_SESSION_SEQ.NEXTVAL,
+        P_USER_NAME,
+        P_RECORDING_TYPE,
+        SYSDATE,
+        'RECORDING'
+    );
+
+    COMMIT;
+
+END;
+
+
+PROCEDURE STOP_RECORDING
+(
+    P_SESSION_ID NUMBER
+)
+IS
+BEGIN
+
+    UPDATE REC_RECORDING_SESSION
+       SET END_TIME = SYSDATE,
+           STATUS   = 'COMPLETED',
+           DURATION_SECONDS =
+               ROUND((SYSDATE-START_TIME)*24*60*60)
+     WHERE SESSION_ID = P_SESSION_ID;
+
+    COMMIT;
+
+END;
+
+
+END RECORDER_PKG;
+/
+
+/*==============================================================
+ SAMPLE EXECUTION
+==============================================================*/
+
+BEGIN
+
+RECORDER_PKG.START_RECORDING
+(
+    'APEX_USER',
+    'SCREEN + WEBCAM'
+);
+
+END;
+/
+
+BEGIN
+
+RECORDER_PKG.STOP_RECORDING
+(
+    1
+);
+
+END;
+/
+
+/*==============================================================
+ SAMPLE REPORT
+==============================================================*/
+
+SELECT
+    SESSION_ID,
+    USER_NAME,
+    RECORDING_TYPE,
+    START_TIME,
+    END_TIME,
+    DURATION_SECONDS,
+    STATUS
+FROM REC_RECORDING_SESSION
+ORDER BY SESSION_ID DESC;
